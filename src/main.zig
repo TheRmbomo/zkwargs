@@ -10,7 +10,7 @@ pub fn Default(comptime def: anytype) type {
 pub fn Options(comptime O: type) type {
     return struct {
         pub fn Parsed(comptime ArgT: type) type {
-            const decls = @typeInfo(O).Struct.decls;
+            const decls = @typeInfo(O).@"struct".decls;
             const StructField = std.builtin.Type.StructField;
             comptime var kept: usize = 0;
             comptime var fields: [decls.len]StructField = undefined;
@@ -26,14 +26,14 @@ pub fn Options(comptime O: type) type {
                             T = DT;
                         }
                     }
-                    inline for (@typeInfo(ArgT).Struct.fields) |_field| {
+                    inline for (@typeInfo(ArgT).@"struct".fields) |_field| {
                         if (std.mem.eql(u8, d.name, _field.name)) {
                             comptime var field = _field;
                             field.type = T;
                             field.alignment = @alignOf(T);
-                            if (field.default_value) |_| {
+                            if (field.default_value_ptr) |_| {
                                 const prev = @field(@as(ArgT, undefined), field.name);
-                                field.default_value = default_pointer(T, prev);
+                                field.default_value_ptr = default_pointer(T, prev);
                             }
                             fields[kept] = field;
                             kept += 1;
@@ -47,7 +47,7 @@ pub fn Options(comptime O: type) type {
                             fields[kept] = StructField{
                                 .name = d.name,
                                 .type = @TypeOf(DT.default),
-                                .default_value = &DT.default,
+                                .default_value_ptr = &DT.default,
                                 .is_comptime = true,
                                 .alignment = @alignOf(@TypeOf(DT.default)),
                             };
@@ -62,14 +62,14 @@ pub fn Options(comptime O: type) type {
                 }
             }
 
-            inline for (@typeInfo(ArgT).Struct.fields) |field| {
+            inline for (@typeInfo(ArgT).@"struct".fields) |field| {
                 if (!@hasDecl(O, field.name)) {
                     @compileError("Unknown kwargs field `" ++ field.name ++ "`");
                 }
             }
 
-            return @Type(.{ .Struct = .{
-                .layout = .Auto,
+            return @Type(.{ .@"struct" = .{
+                .layout = .auto,
                 .fields = fields[0..kept],
                 .decls = decls[0..0],
                 .is_tuple = false,
@@ -78,10 +78,10 @@ pub fn Options(comptime O: type) type {
 
         pub fn parse(args: anytype) Parsed(@TypeOf(args)) {
             var rtn: Parsed(@TypeOf(args)) = undefined;
-            inline for (@typeInfo(@TypeOf(args)).Struct.fields) |field| {
-                inline for (@typeInfo(@TypeOf(rtn)).Struct.fields) |rtn_field| {
+            inline for (@typeInfo(@TypeOf(args)).@"struct".fields) |field| {
+                inline for (@typeInfo(@TypeOf(rtn)).@"struct".fields) |rtn_field| {
                     if (comptime std.mem.eql(u8, rtn_field.name, field.name)) {
-                        if (comptime rtn_field.default_value == null) {
+                        if (comptime rtn_field.default_value_ptr == null) {
                             @field(rtn, field.name) = @field(args, field.name);
                         }
                     }
@@ -93,7 +93,7 @@ pub fn Options(comptime O: type) type {
 }
 
 fn is_default(comptime T: type) bool {
-    if (@typeInfo(T) != .Struct)
+    if (@typeInfo(T) != .@"struct")
         return false;
     if (!@hasDecl(T, "default"))
         return false;

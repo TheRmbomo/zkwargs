@@ -16,17 +16,15 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     const module = b.addModule("zkwargs", .{
-        .source_file = .{ .path = "src/main.zig" },
-    });
-    _ = module;
-
-    const lib = b.addStaticLibrary(.{
-        .name = "zkwargs",
-        // In this case the main source file is merely a path, however, in more
-        // complicated build scripts, this could be a generated file.
-        .root_source_file = .{ .path = "src/main.zig" },
+        .root_source_file = .{ .src_path = .{ .owner = b, .sub_path = "src/main.zig" } },
         .target = target,
         .optimize = optimize,
+    });
+
+    const lib = b.addLibrary(.{
+        .linkage = .static,
+        .name = "zkwargs",
+        .root_module = module,
     });
 
     // This declares intent for the library to be installed into the standard
@@ -35,11 +33,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(lib);
 
     // Creates a step for unit testing.
-    const main_tests = b.addTest(.{
-        .root_source_file = .{ .path = "src/main.zig" },
-        .target = target,
-        .optimize = optimize,
-    });
+    const main_tests = b.addTest(.{ .root_module = module });
 
     // This creates a build step. It will be visible in the `zig build --help` menu,
     // and can be selected like this: `zig build test`
